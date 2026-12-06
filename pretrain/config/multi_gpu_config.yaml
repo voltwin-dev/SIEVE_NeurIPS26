@@ -1,0 +1,51 @@
+hydra:
+  run:
+    dir: .
+  output_subdir: null
+
+
+experiment:
+  seed: 36
+  device: "cuda"                 # overridden per-process to cuda:<local_rank> under torchrun
+  wandb: True
+  wandb_api_key: ""
+  wandb_project_name: "Openshape_SIEVE_Pretrain"
+  ckpt_path: "outputs/sieve_pretrain_multi_gpu"  # where checkpoints are written (rank 0 only)
+  # Set True only if DDP complains about parameters that received no gradient.
+  # Leave False for speed — the current SIEVE forward uses all params every step.
+  find_unused_parameters: True
+
+dataset:
+  data_dir: "path/to/OpenShape/fps4096"                               # output of precompute_fps.py
+  index_cache_path: "path/to/OpenShape/fps4096/openshape_index.json"  # built on the first run
+  num_points: 2048
+  max_epochs: 10
+  num_workers: 16                # PER-GPU dataloader workers
+  batch_size: 80                 # PER-GPU batch size -> effective batch = batch_size * num_gpus
+
+arch:
+  in_mv_channel: 1
+  in_s_channel: 1
+  code_mv_channel: 1
+  code_s_channel: 32
+  out_mv_channel: 1
+  out_s_channel: 1
+  encoder:
+    hidden_mv_channel: 16
+    hidden_s_channel: 64
+    n_layers_enc: 9
+    n_attn_heads: 4
+  decoder:
+    hidden_mv_channel: 16
+    hidden_s_channel: 64
+    n_layers_dec: 3
+    n_attn_heads: 4
+
+scheduler:
+  max_lr: 1.E-3
+  weight_decay: 0.0
+  pct_start: 0.1
+  anneal_strategy: "cos"
+  grad_clip: 10.0
+  div_factor: 10
+  final_div_factor: 10

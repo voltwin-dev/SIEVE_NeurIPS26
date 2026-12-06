@@ -1,0 +1,27 @@
+# SIEVE + PointNet++, RNA surface segmentation
+experiment:
+  seed: 721
+
+sieve:
+  weights: pretrain_weights/OpenShape_0611_big.pt
+  feature_dim: 32
+  frozen: true
+
+dataset:
+  data_dir: path/to/RNA_Surface_Segmentation
+  num_classes: 260
+  num_points: 2048           # FPS-sampled per surface
+  batch_size: 16
+  max_epochs: 100
+  preprocess: center at the point mean, divide by the max point radius, then FPS to num_points (before SIEVE)
+
+model:                       # PointNetSegmentation (PointNet++)
+  in_channels: 32            # SIEVE features as the per-point input; xyz enters through pos
+
+training:
+  optimizer: adam
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  scheduler: StepLR
+  step_size: 50
+  gamma: 0.5

@@ -1,0 +1,326 @@
+import os 
+import numpy as np
+import wandb
+import hydra
+import h5py
+
+from torchinfo import summary
+from omegaconf import DictConfig
+
+import torch
+import torch.nn as nn
+from torch_geometric.data import Data
+from torch_geometric.loader import DataLoader as GraphLoader
+
+from modules import *
+from utils import *
+
+class Trainer():
+    def __init__(self, cfg: DictConfig, shuffle=True):
+        self.device = cfg.experiment.device
+        self.max_epochs = cfg.dataset.max_epochs
+
+        self.AUGMENT_DATA = False
+
+        self.ckpt_path = cfg.experiment.ckpt_path
+
+                
+        if not os.path.exists(self.ckpt_path):
+            os.makedirs(self.ckpt_path)
+            
+        if cfg.experiment.wandb:
+            os.environ['WANDB_API_KEY'] = cfg.experiment.wandb_api_key
+            wandb.init(project = cfg.experiment.wandb_project_name)
+
+        
+        train_graph_list, valid_graph_list = self.process_data(cfg)
+
+        self.train_loader = GraphLoader(train_graph_list, batch_size=cfg.dataset.batch_size, shuffle=True, num_workers = 4, pin_memory=True)
+        self.valid_loader = GraphLoader(valid_graph_list, batch_size=cfg.dataset.batch_size, shuffle=False, num_workers = 4, pin_memory=True)  
+        
+        self.make_model_components(cfg)
+
+        self.min_train_loss = 1e+3
+        self.min_val_loss = 1e+3
+
+        self.min_train_epoch = 0
+        self.min_val_epoch = 0
+
+
+    def process_data(self, cfg):
+        train_graph_list = []
+        valid_graph_list = []
+
+        data_dir = cfg.dataset.data_dir
+
+        # Generate sample IDs in format 0_0, 0_1, ..., 0_119, 1_0, 1_1, ..., 1_119
+        train_sample_id = [f"{i}_{j}" for i in range(2) for j in range(100)]
+        valid_sample_id = [f"{i}_{j}" for i in range(2) for j in range(100, 120)]
+
+
+        # Enable during testing
+        # train_sample_id = train_sample_id[:10]
+        # valid_sample_id = valid_sample_id[:10]
+
+
+        for sample_idx in train_sample_id:
+            file_name = f"mesh_{sample_idx}.h5"  # Fixed: removed 'processed/' subdirectory
+            file_path = os.path.join(data_dir, file_name)
+
+            with h5py.File(file_path, 'r') as file:
+
+                pos = torch.tensor(file['position'][()], dtype=torch.float32)          # [N, 3]
+                surface_idx = torch.tensor(file['surface_idx'][()], dtype=torch.long)  # [N,]
+                sdf = torch.tensor(file['sdf'][()], dtype=torch.float32)               # [N,]
+
+                N = pos.shape[0] # number of nodes
+
+                edge_index = torch.tensor([[i,i] for i in range(N)]) # only add self loops since this is actually a pointcloud
+
+                x = pos # [N, 3]
+                bc = sdf.unsqueeze(-1) # [N, 1]
+
+                print(f"[train] sample_idx: {sample_idx:>2} | shape of position: {x.shape} | shape of scalar: {bc.shape}")
+
+                train_graph_list.append(Data(x = x, 
+                                             bc = bc,
+                                             pos = pos,
+                                             edge_index = edge_index))
+
+
+        for sample_idx in valid_sample_id:
+            file_name = f"mesh_{sample_idx}.h5"  # Fixed: use same directory as training data
+            file_path = os.path.join(data_dir, file_name)
+
+            with h5py.File(file_path, 'r') as file:
+
+                pos = torch.tensor(file['position'][()], dtype=torch.float32)          # [N, 3]
+                surface_idx = torch.tensor(file['surface_idx'][()], dtype=torch.long)  # [N,]
+                sdf = torch.tensor(file['sdf'][()], dtype=torch.float32)               # [N,]
+
+                N = pos.shape[0] # number of nodes
+
+                edge_index = torch.tensor([[i,i] for i in range(N)]) # only add self loops since this is actually a pointcloud
+
+                x = pos # [N, 3]
+                bc = sdf.unsqueeze(-1) # [N, 1]
+
+                print(f"[valid] sample_idx: {sample_idx:>2} | shape of position: {x.shape} | shape of scalar: {bc.shape}")
+
+                valid_graph_list.append(Data(x = x, 
+                                             bc = bc,
+                                             pos = pos,
+                                             edge_index = edge_index))
+
+
+        print('# of train dataset:', len(train_graph_list))
+        print('# of valid dataset', len(valid_graph_list))
+
+        self.input_dim = x.shape[1]
+        self.bc_dim = bc.shape[1]
+
+        return train_graph_list, valid_graph_list
+
+
+   
+    def make_model_components(self, cfg: DictConfig):
+
+        self.model = SIEVE(
+            in_mv_channel = cfg.arch.in_mv_channel,
+            in_s_channel = cfg.arch.in_s_channel,
+            code_mv_channel = cfg.arch.code_mv_channel,
+            code_s_channel = cfg.arch.code_s_channel,
+            enc_hidden_mv_channel = cfg.arch.encoder.hidden_mv_channel,
+            enc_hidden_s_channel = cfg.arch.encoder.hidden_s_channel,
+            dec_hidden_mv_channel = cfg.arch.decoder.hidden_mv_channel,
+            dec_hidden_s_channel = cfg.arch.decoder.hidden_s_channel,
+            n_layers_enc = cfg.arch.encoder.n_layers_enc,
+            n_layer_dec = cfg.arch.decoder.n_layers_dec,
+            n_heads_enc = cfg.arch.encoder.n_attn_heads,
+            n_heads_dec = cfg.arch.decoder.n_attn_heads,
+         ).to(self.device)
+
+        summary(self.model)
+
+        self.criterion = nn.L1Loss()
+        self.optimizer = torch.optim.AdamW(self.model.parameters(), lr=cfg.scheduler.max_lr, weight_decay = cfg.scheduler.weight_decay)
+        # gamma = (cfg.scheduler.gamma)**(1/cfg.dataset.max_epochs)
+        self.scheduler = torch.optim.lr_scheduler.OneCycleLR(self.optimizer,
+                                                             max_lr = cfg.scheduler.max_lr,
+                                                             epochs = cfg.dataset.max_epochs,
+                                                             steps_per_epoch = len(self.train_loader), 
+                                                             pct_start = cfg.scheduler.pct_start,
+                                                             anneal_strategy = cfg.scheduler.anneal_strategy,
+                                                             cycle_momentum = False,
+                                                             div_factor = cfg.scheduler.div_factor,
+                                                             final_div_factor = cfg.scheduler.final_div_factor)    
+
+
+    def train(self, cfg):
+        for epoch in range(self.max_epochs):
+            train_loss = 0
+            self.model.train()
+            
+            for graph in self.train_loader:
+                self.optimizer.zero_grad()
+                graph = graph.to(self.device, non_blocking = True)
+                pred_graph = self.model(graph)
+                
+                # Calculate the loss only on the masked nodes
+                pred_x = pred_graph.x
+                true_x = graph.x
+                loss = self.criterion(pred_x, true_x)
+                loss.backward()
+                
+                # Gradient clipping
+                torch.nn.utils.clip_grad_norm_(self.model.parameters(), cfg.scheduler.grad_clip)
+                
+                self.optimizer.step()
+                self.scheduler.step()
+                train_loss += loss.item()
+                
+            train_loss /= len(self.train_loader)
+            self.train_save_ckpt(train_loss, epoch)
+            valid_loss = self.val()
+            self.valid_save_ckpt(valid_loss, epoch)
+            
+            lr = self.optimizer.param_groups[0]['lr']
+            print(f"Epoch [{epoch+1:>4}/{self.max_epochs:>4}] | Train Loss: {train_loss:.6f} | Val Loss: {valid_loss:.6f} | LR: {lr:.0e}")
+
+            
+            if cfg.experiment.wandb:
+                wandb.log({"train_loss": train_loss, "valid_loss": valid_loss, "learning_rate": lr})
+
+        print(f"Best Train Loss: {self.min_train_loss:.6f} at epoch {self.min_train_epoch+1}")
+        print(f"Best Valid Loss: {self.min_val_loss:.6f} at epoch {self.min_val_epoch+1}")
+
+    @torch.no_grad()
+    def val(self):
+        valid_loss = 0
+        self.model.eval()
+        for graph in self.valid_loader:
+            graph = graph.to(self.device, non_blocking = True)
+            pred_graph = self.model(graph)
+            # Calculate the loss only on the masked nodes
+            pred_x = pred_graph.x
+            true_x = graph.x
+            loss = self.criterion(pred_x, true_x)
+            valid_loss += loss.item()
+
+        valid_loss /= len(self.valid_loader)
+        return valid_loss
+
+
+    def train_save_ckpt(self, loss, epoch):
+        if loss < self.min_train_loss:
+            self.min_train_loss = loss
+            self.min_train_epoch = epoch
+            
+            # Save full model state
+            torch.save(self.model.state_dict(), os.path.join(self.ckpt_path, "best_train_loss.pt"))
+            
+            # Save encoder weights separately for autoencoder usage
+            encoder_state = self.model.encoder.state_dict()
+            
+            # Save mask tokens separately
+            mask_tokens_state = {
+                'mask_token_mv': self.model.mask_token_mv.data.clone(),
+                'mask_token_s': self.model.mask_token_s.data.clone()
+            }
+            
+            # Save encoder and mask tokens
+            torch.save(encoder_state, os.path.join(self.ckpt_path, "encoder_weights_train.pt"))
+            torch.save(mask_tokens_state, os.path.join(self.ckpt_path, "mask_tokens_train.pt"))
+            
+            # Save a combined checkpoint for easy loading
+            autoencoder_state = {
+                'encoder_state': encoder_state,
+                'mask_tokens_state': mask_tokens_state,
+                'model_config': {
+                    'in_mv_channel': self.model.in_mv_channel,
+                    'in_s_channel': self.model.in_s_channel,
+                    'code_mv_channel': self.model.code_mv_channel,
+                    'code_s_channel': self.model.code_s_channel,
+                    'enc_hidden_mv_channel': self.model.enc_hidden_mv_channel,
+                    'enc_hidden_s_channel': self.model.enc_hidden_s_channel,
+                    'dec_hidden_mv_channel': self.model.dec_hidden_mv_channel,
+                    'dec_hidden_s_channel': self.model.dec_hidden_s_channel,
+                    'n_layers_enc': self.model.n_layers_enc,
+                    'n_layer_dec': self.model.n_layer_dec,
+                    'n_heads_enc': self.model.n_heads_enc,
+                    'n_heads_dec': self.model.n_heads_dec
+                }
+            }
+            torch.save(autoencoder_state, os.path.join(self.ckpt_path, "autoencoder_components_train.pt"))
+
+
+    def valid_save_ckpt(self, loss, epoch):
+        if loss < self.min_val_loss:
+            self.min_val_loss = loss
+            self.min_val_epoch = epoch            
+            
+            # Save full model state
+            torch.save(self.model.state_dict(), os.path.join(self.ckpt_path, "best_valid_loss.pt"))
+            
+            # Save encoder weights separately for autoencoder usage
+            encoder_state = self.model.encoder.state_dict()
+            
+            # Save mask tokens separately
+            mask_tokens_state = {
+                'mask_token_mv': self.model.mask_token_mv.data.clone(),
+                'mask_token_s': self.model.mask_token_s.data.clone()
+            }
+            
+            # Save encoder and mask tokens
+            torch.save(encoder_state, os.path.join(self.ckpt_path, "encoder_weights_valid.pt"))
+            torch.save(mask_tokens_state, os.path.join(self.ckpt_path, "mask_tokens_valid.pt"))
+            
+            # Save a combined checkpoint for easy loading
+            autoencoder_state = {
+                'encoder_state': encoder_state,
+                'mask_tokens_state': mask_tokens_state,
+                'model_config': {
+                    'in_mv_channel': self.model.in_mv_channel,
+                    'in_s_channel': self.model.in_s_channel,
+                    'code_mv_channel': self.model.code_mv_channel,
+                    'code_s_channel': self.model.code_s_channel,
+                    'enc_hidden_mv_channel': self.model.enc_hidden_mv_channel,
+                    'enc_hidden_s_channel': self.model.enc_hidden_s_channel,
+                    'dec_hidden_mv_channel': self.model.dec_hidden_mv_channel,
+                    'dec_hidden_s_channel': self.model.dec_hidden_s_channel,
+                    'n_layers_enc': self.model.n_layers_enc,
+                    'n_layer_dec': self.model.n_layer_dec,
+                    'n_heads_enc': self.model.n_heads_enc,
+                    'n_heads_dec': self.model.n_heads_dec
+                }
+            }
+            torch.save(autoencoder_state, os.path.join(self.ckpt_path, "autoencoder_components_valid.pt"))
+
+    def load_model(self, ckpt):
+        self.model.load_state_dict(ckpt)
+
+
+@hydra.main(config_path="config", version_base="1.1", config_name="config.yaml") 
+
+def main(cfg: DictConfig):
+
+    seed = cfg.experiment.seed
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+    if cfg.experiment.wandb:
+        os.environ['WANDB_API_KEY'] = cfg.experiment.wandb_api_key
+        wandb.init(project = cfg.experiment.wandb_project_name)
+
+
+    trainer = Trainer(cfg)
+    trainer.train(cfg)
+
+if __name__  == "__main__":
+    main()

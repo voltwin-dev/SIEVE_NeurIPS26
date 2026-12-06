@@ -1,0 +1,38 @@
+SOLVERX NON-COMMERCIAL RESEARCH LICENSE
+Version 1.0 (December 2026)
+
+Project: SIEVE
+Copyright (c) 2026 SolverX Inc. All rights reserved.
+
+1. SCOPE AND THIRD-PARTY COMPONENTS
+This License governs only the SolverX-authored source code, training modules, scripts, configurations, model weights/checkpoints, and documentation included in or distributed with this repository ("Licensed Material").
+- Third-Party Code: Any third-party software, backbone architectures (e.g., equivariant network modules), baselines, benchmarks, or libraries included in or referenced by this repository remain subject to their respective original licenses as indicated in their corresponding directories or file headers. SolverX claims no copyright ownership or patent rights over such unmodified third-party components.
+- Additional Gated Assets: Any follow-on pretrained models or extended assets distributed separately by SolverX (e.g., via gated repositories) may be subject to additional research use terms upon download.
+
+2. PERMITTED NON-COMMERCIAL RESEARCH USE
+Subject to the terms and conditions of this License, SolverX Inc. ("SolverX") grants you a worldwide, royalty-free, non-exclusive, non-transferable, revocable license to use, copy, modify, execute, and evaluate the Licensed Material solely for Non-Commercial Academic and Research Purposes, including:
+(a) Reproducing and verifying the scientific results reported in the associated publication;
+(b) Training, fine-tuning, or evaluating derivative or follow-on models strictly for academic or non-commercial research; and
+(c) Publishing academic papers, technical reports, or benchmark comparisons (including unfavorable comparisons), provided appropriate citation to the associated SolverX publication is included.
+
+"Non-Commercial Academic and Research Purposes" means research, teaching, academic study, or scientific experimentation not primarily intended for or directed toward commercial advantage or monetary compensation.
+
+3. COMMERCIAL USE RESTRICTIONS (PRIOR WRITTEN AGREEMENT REQUIRED)
+Without a separate prior written commercial license agreement executed with SolverX, you may NOT:
+(a) Use the Licensed Material in any commercial product, production system, internal business operation for commercial gain, customer deliverable, or paid consulting project;
+(b) Offer any hosted service, paid API, or SaaS incorporating the Licensed Material or any model directly trained, fine-tuned, or intentionally distilled using SolverX's core training modules or model weights; or
+(c) Sell, lease, sublicense, or commercially distribute the Licensed Material or such derived models.
+
+Note on Independent Research & Researcher Ownership: SolverX claims no ownership over your independent code contributions, research findings, or publications, nor does this License restrict clean-room implementations developed independently solely from reading the public scientific paper (subject to applicable patent laws). Permitted past non-commercial research will not be retroactively charged if you later negotiate a commercial license.
+
+4. REDISTRIBUTION CONDITIONS
+You may share copies or modifications of the publicly posted Licensed Material solely for Non-Commercial Academic and Research Purposes, provided that you retain this License and all copyright, attribution, and patent notices intact, and clearly mark any modifications you made. Any separately gated checkpoints or extended assets may not be publicly redistributed without SolverX's permission.
+
+5. PATENT NOTICE AND RESERVATION OF RIGHTS
+Aspects of the algorithms, architectures, and methods associated with this project are the subject of pending patent applications owned by SolverX (Korean Patent Application No. 10-2026-0149531; priority and international filings reserved).
+Solely to the extent necessary to exercise the Non-Commercial Academic and Research Purposes expressly permitted in Section 2, SolverX will not assert its patent claims directly embodied in the unmodified Licensed Material against your compliant non-commercial research use. Except as expressly stated herein, NO express or implied license, immunity, or right under any patent or patent application of SolverX is granted. All commercial rights are strictly reserved.
+
+6. DISCLAIMER OF WARRANTY AND LIMITATION OF LIABILITY
+THE LICENSED MATERIAL IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL SOLVERX OR THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE LICENSED MATERIAL OR THE USE OR OTHER DEALINGS IN THE LICENSED MATERIAL.
+
+For commercial licensing inquiries or permissions beyond the scope of this License, please contact: people@solverx.ai

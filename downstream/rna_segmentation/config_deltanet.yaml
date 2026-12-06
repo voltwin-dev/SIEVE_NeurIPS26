@@ -1,0 +1,35 @@
+# SIEVE + DeltaNet, RNA surface segmentation
+experiment:
+  seed: 721
+
+sieve:
+  weights: pretrain_weights/OpenShape_0611_big.pt
+  feature_dim: 32
+  frozen: true
+
+dataset:
+  data_dir: path/to/RNA_Surface_Segmentation
+  num_classes: 260
+  num_points: 2048           # FPS-sampled per surface
+  batch_size: 8
+  max_epochs: 200
+  preprocess: >-             # per surface, in this order, before SIEVE
+    center at the bounding-box center, scale to unit total surface area (DeltaConv NormalizeArea),
+    sort axes by standard deviation (DeltaConv NormalizeAxes), then FPS to num_points
+
+model:                       # DeltaNetSegmentation
+  in_channels: 35            # xyz + SIEVE
+  conv_channels: [64, 64, 64, 64, 64, 64]
+  mlp_depth: 1
+  embedding_size: 512
+  num_neighbors: 20
+  grad_regularizer: 0.001
+  grad_kernel_width: 1
+
+training:
+  optimizer: adam
+  lr: 5.0e-3
+  weight_decay: 1.0e-4
+  scheduler: StepLR
+  step_size: 30
+  gamma: 0.1

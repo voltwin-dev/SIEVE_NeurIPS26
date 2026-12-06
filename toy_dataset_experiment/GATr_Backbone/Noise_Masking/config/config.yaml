@@ -1,0 +1,38 @@
+experiment:
+  seed: 36
+  device: "cuda"
+  wandb: False
+  wandb_api_key: 
+  wandb_project_name: 
+  ckpt_path: "outputs/gatr_noise_masking"
+
+dataset:
+  data_dir: "path/to/toy_dataset"          # output of Simple_Mesh_Generation/create_simple_dataset.py
+  max_epochs: 200  
+  batch_size: 4
+
+arch:
+  in_mv_channel: 1
+  in_s_channel: 1
+  code_mv_channel: 1
+  code_s_channel: 16
+  encoder:
+    hidden_mv_channel: 8
+    hidden_s_channel: 32
+    n_layers_enc: 6
+    n_attn_heads: 4
+  decoder: 
+    hidden_mv_channel: 8
+    hidden_s_channel: 32
+    n_layers_dec: 2
+    n_attn_heads: 4
+
+
+scheduler:
+  max_lr: 3.E-4
+  weight_decay: 0.0
+  pct_start: 0.1
+  anneal_strategy: "cos"
+  grad_clip: 10.0
+  div_factor: 10
+  final_div_factor: 100

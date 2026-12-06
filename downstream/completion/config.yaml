@@ -1,0 +1,32 @@
+# SIEVE + PCN completion on the PCN dataset
+experiment:
+  seed: 721
+
+sieve:
+  weights: pretrain_weights/OpenShape_0611_big.pt
+  feature_dim: 32            # PCN input = xyz + SIEVE features = 35 channels
+  frozen: true
+
+model:
+  num_dense: 16384
+  latent_dim: 1024
+  grid_size: 4
+
+dataset:
+  data_dir: path/to/PCN
+  batch_size: 32
+  max_epochs: 400
+
+training:
+  optimizer: adam
+  lr: 1.0e-4
+  betas: [0.9, 0.999]
+  scheduler: StepLR
+  step_size: 50
+  gamma: 0.7
+  loss: L1 Chamfer(coarse) + alpha * L1 Chamfer(dense)
+  alpha_schedule:            # by training step
+    - {until_step: 10000, alpha: 0.01}
+    - {until_step: 20000, alpha: 0.1}
+    - {until_step: 50000, alpha: 0.5}
+    - {after: 50000, alpha: 1.0}

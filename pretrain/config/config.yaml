@@ -1,0 +1,43 @@
+experiment:
+  seed: 36
+  device: "cuda"
+  wandb: False
+  wandb_api_key: ""
+  wandb_project_name: "Openshape_SIEVE_Pretrain"
+
+dataset:
+  data_dir: "path/to/OpenShape/fps4096"                             # output of precompute_fps.py
+  index_cache_path: "path/to/OpenShape/openshape_fps_index.json"
+  num_points: 2048
+  max_epochs: 10
+  num_workers: 64
+  prefetch_factor: 6
+  batch_size: 200
+
+# Architecture of the released SIEVE checkpoint (OpenShape_0611_big.pt)
+arch:
+  in_mv_channel: 1
+  in_s_channel: 1
+  code_mv_channel: 1
+  code_s_channel: 32
+  out_mv_channel: 1
+  out_s_channel: 1
+  encoder:
+    hidden_mv_channel: 16
+    hidden_s_channel: 64
+    n_layers_enc: 9
+    n_attn_heads: 4
+  decoder:
+    hidden_mv_channel: 16
+    hidden_s_channel: 64
+    n_layers_dec: 3
+    n_attn_heads: 4
+
+scheduler:
+  max_lr: 3.E-4
+  weight_decay: 0.0
+  pct_start: 0.1
+  anneal_strategy: "cos"
+  grad_clip: 10.0
+  div_factor: 10
+  final_div_factor: 10

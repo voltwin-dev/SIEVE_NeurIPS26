@@ -1,0 +1,34 @@
+# SIEVE + DCP registration on ModelNet40 (learning3d DCP training script arguments)
+sieve:
+  weights: pretrain_weights/OpenShape_0611_big.pt
+  feature_dim: 32            # concatenated to xyz at the DGCNN input -> conv1 takes (3 + 32) * 2 channels
+  frozen: true
+
+model:
+  emb_dims: 512
+  n_blocks: 1
+  n_heads: 4
+  ff_dims: 1024
+  dropout: 0.0
+  pointer: transformer
+  head: svd
+  cycle: false
+
+data:
+  dataset: ModelNet40 (modelnet40_ply_hdf5_2048)
+  num_points: 1024
+  factor: 4                  # rotations sampled in [0, pi / factor]
+  gaussian_noise: false
+  unseen: false
+
+training:
+  batch_size: 32
+  test_batch_size: 10
+  epochs: 250
+  optimizer: adam            # SGD (lr * 100, momentum 0.9) if use_sgd
+  lr: 0.001
+  weight_decay: 1.0e-4
+  scheduler: MultiStepLR
+  milestones: [75, 150, 200]
+  gamma: 0.1
+  seed: 1234
