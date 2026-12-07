@@ -57,8 +57,6 @@ The pretrained SIEVE encoder used in the paper is available on Hugging Face: **[
 hf download jongannlee/SIEVE_GATr_Weights_NeurIPS26 pretrained_SIEVE_encoder_weight.pt --local-dir pretrain_weights
 ```
 
-If the model page asks you to accept its terms, accept them there and log in with `hf auth login` before downloading.
-
 | | |
 |---|---|
 | Backbone | [GATr](https://github.com/Qualcomm-AI-research/geometric-algebra-transformer): 9 blocks, 16 multivector / 64 scalar hidden channels, 4 attention heads |
