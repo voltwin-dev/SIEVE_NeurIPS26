@@ -56,4 +56,4 @@ This repository ships no dataset files. Its scripts and instructions point to th
 
 **OpenShape download.** `download_openshape.py` fetches the data from OpenShape's public mirror, which does not ask you to register with ShapeNet or accept the 3D-FUTURE agreement. Do both yourself before using the data.
 
-**Pretrained weight.** The pretrained SIEVE encoder weight (to be released following further internal approval) was trained on the OpenShape data above (Objaverse, ShapeNet, 3D-FUTURE and ABO). Its use is governed by the SolverX license and may also be subject to the terms of those datasets.
+**Pretrained weight.** The pretrained SIEVE encoder weight on [Hugging Face](https://huggingface.co/jongannlee/SIEVE_GATr_Weights_NeurIPS26) was trained on the OpenShape data above (Objaverse, ShapeNet, 3D-FUTURE and ABO). Under the SolverX license and the non-commercial terms of those datasets, it is for non-commercial academic and research use only.

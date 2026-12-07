@@ -51,7 +51,13 @@ The downstream experiments run inside the original codebase of each task, which 
 
 ## Pretrained weights
 
-The pretrained SIEVE encoder used in the paper (`pretrained_SIEVE_encoder_weight.pt`) will be released following further internal approval. Until then, you can pretrain your own encoder with [Pretraining SIEVE](#pretraining-sieve). `downstream/sieve_features.py` loads its `encoder_weights_epoch{N}.pt` the same way.
+The pretrained SIEVE encoder used in the paper is available on Hugging Face: **[jongannlee/SIEVE_GATr_Weights_NeurIPS26](https://huggingface.co/jongannlee/SIEVE_GATr_Weights_NeurIPS26)**. It is for non-commercial academic and research use only (see [License & Patent Notice](#license--patent-notice)). To download it into `pretrain_weights/`:
+
+```bash
+hf download jongannlee/SIEVE_GATr_Weights_NeurIPS26 pretrained_SIEVE_encoder_weight.pt --local-dir pretrain_weights
+```
+
+If the model page asks you to accept its terms, accept them there and log in with `hf auth login` before downloading.
 
 | | |
 |---|---|
@@ -174,7 +180,7 @@ In every downstream experiment, the SIEVE encoder is frozen. Its 32 per-point fe
 
 1. Clone the upstream repository and set up its environment, then add the SIEVE packages from [Installation](#installation).
 2. Copy `downstream/sieve_features.py`, the task's example file and the whole `pretrain/gatr/` folder next to the upstream training script.
-3. Put the encoder weights in a `pretrain_weights/` folder there: your own `encoder_weights_epoch{N}.pt` from pretraining, or `pretrained_SIEVE_encoder_weight.pt` once it is released (see [Pretrained weights](#pretrained-weights)).
+3. Put the encoder weights in a `pretrain_weights/` folder there: `pretrained_SIEVE_encoder_weight.pt` from [Pretrained weights](#pretrained-weights), or your own `encoder_weights_epoch{N}.pt` from pretraining.
 4. Apply the changes described at the top of the example file, and set the hyperparameters from the task's `config*.yaml`.
 
 ### Point cloud registration (DCP on ModelNet40)
@@ -221,6 +227,7 @@ The model comes from learning3d's DCP classes. The training protocol comes from 
 ## License & Patent Notice
 
 - **Non-Commercial Research License & Third-Party Notice:** SolverX-authored code and paper checkpoints in this repository are released under the **SolverX Non-Commercial Research License** (see [LICENSE](./LICENSE)). Free academic reproduction, modification, follow-on research, and paper publication are welcome. Third-party components—such as the **Qualcomm GATr** equivariant network module used as a backbone component—retain their respective original licenses and copyrights in their directories; SolverX claims no ownership over such third-party modules.
+- **Pretrained Weights & Upstream Dataset Notice:** The paper reproduction checkpoints were pretrained using the OpenShape composite dataset (incorporating ShapeNet, 3D-FUTURE, Amazon Berkeley Objects, and Objaverse). In compliance with both the **SolverX Non-Commercial Research License** and the non-commercial terms of the underlying upstream datasets (e.g., ShapeNet, 3D-FUTURE, ABO), these pretrained weights are strictly restricted to **non-commercial academic and research use only** and may NOT be used for any commercial purpose.
 - **Follow-on Models (Gated Access):** Extended follow-on pretrained models (such as the 26M encoder) are managed separately from this paper reproduction release; for research access inquiries, please contact `people@solverx.ai`.
 - **Commercial Use Restrictions:** Any commercial deployment, paid API/service, customer project use, or commercial distribution of models directly trained, fine-tuned, or distilled using SolverX's core training modules or weights requires a **prior written commercial agreement** with SolverX.
 - **Patent Pending:** Aspects of SIEVE are the subject of a pending patent application owned by SolverX (**KR Patent Application No. 10-2026-0149531**; international/priority filings reserved). No commercial patent rights are granted by this repository.
