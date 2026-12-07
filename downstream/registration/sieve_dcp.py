@@ -1,3 +1,30 @@
+# Third-party notice: `DGCNN_SIEVE_INPUT` and `DCP_SIEVE` in this file are adapted from learning3d
+# (https://github.com/vinits5/learning3d) and remain under learning3d's MIT License, reproduced
+# below exactly as published by learning3d (including its copyright line; also in LICENSE_learning3d).
+# The rest of this file is SolverX code under the repository's SolverX Non-Commercial Research License.
+#
+# The MIT License
+#
+# Copyright (c) 2010-2019 Google, Inc. http://angularjs.org
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+
 """SIEVE + DCP: point cloud registration on ModelNet40.
 
 Model: the DCP classes of learning3d (https://github.com/vinits5/learning3d, MIT).
@@ -10,7 +37,7 @@ Setup: make `learning3d` importable (clone it and add the folder that contains t
 PYTHONPATH), then put this file, `downstream/sieve_features.py` and `pretrain/gatr/` next to DCP's
 `main.py`. In `main.py`, build the model with
 
-    sieve = load_sieve_encoder("pretrain_weights/OpenShape_0611_big.pt", "cuda")
+    sieve = load_sieve_encoder("pretrain_weights/pretrained_SIEVE_encoder_weight.pt", "cuda")
     net = DCP_SIEVE(DGCNN_SIEVE_INPUT(emb_dims=512), cycle=False).cuda()     # instead of DCP(args)
 
 and, in `train_one_epoch` / `test_one_epoch`, replace `net(src, target)` (src, target: [B, 3, N]) with

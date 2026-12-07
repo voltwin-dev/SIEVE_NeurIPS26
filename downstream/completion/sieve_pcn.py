@@ -7,7 +7,7 @@ of the network, the losses and the evaluation are unchanged.
 Place this file, `downstream/sieve_features.py` and `pretrain/gatr/` in the PCN-PyTorch root.
 Then, in its training / test scripts:
 
-    sieve = load_sieve_encoder("pretrain_weights/OpenShape_0611_big.pt", device)
+    sieve = load_sieve_encoder("pretrain_weights/pretrained_SIEVE_encoder_weight.pt", device)
     model = widen_first_conv(PCN(num_dense=16384, latent_dim=1024, grid_size=4)).to(device)
     coarse, fine = model(pcn_input(sieve, partial))   # instead of model(partial)
 

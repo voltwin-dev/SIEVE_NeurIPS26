@@ -1,10 +1,15 @@
+# SIEVE pretraining on OpenShape (single GPU). Config: config/config.yaml
+#   python train.py                                   # or override config entries:
+#   python train.py dataset.data_dir=path/to/OpenShape/fps4096
+#   nohup python train.py > pretrain.log 2>&1 &        # run in the background
 import os
+import sys
 import numpy as np
 import wandb
-import hydra
 
 from torchinfo import summary
-from omegaconf import DictConfig
+from hydra import compose, initialize
+from omegaconf import DictConfig, OmegaConf
 
 import torch
 import torch.nn as nn
@@ -12,7 +17,7 @@ from torch.utils.data import DataLoader
 from torch_geometric.data import Data
 
 from modules import *
-from utils import *
+from modules.utils import *
 
 
 class Trainer():
@@ -22,7 +27,6 @@ class Trainer():
         self.num_points = cfg.dataset.num_points
 
         self.ckpt_path = "outputs/sieve_pretrain"
-        os.makedirs(self.ckpt_path, exist_ok=True)
         os.makedirs(self.ckpt_path, exist_ok=True)
 
         if cfg.experiment.wandb:
@@ -63,7 +67,7 @@ class Trainer():
         """[B,4096,3] fp16 (CPU/pinned) -> PyG Data on GPU, subsampled to num_points.
 
         Fetch + per-epoch random subsample happen on the GPU; the CPU only did a
-        ~2 MB index copy. Data is already normalized (done once in pack_fps.py).
+        ~2 MB index copy. Data is already normalized (done once in dataset/pack_fps.py).
         """
         c = clouds.to(self.device, non_blocking=True).float()   # [B, M, 3]
         B, M, _ = c.shape
@@ -235,36 +239,33 @@ class Trainer():
         self.model.load_state_dict(ckpt)
 
 
-@hydra.main(config_path="config", version_base="1.1", config_name="config.yaml")
-def main(cfg: DictConfig):
-    ###### Seed fixing ######
-    seed = cfg.experiment.seed
+def set_seed(seed):
     np.random.seed(seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
-
-    # Determinism off -> cuDNN/SDPA auto-pick fastest kernels for the fixed shapes
+    # Determinism off -> cuDNN/SDPA auto-pick the fastest kernels for the fixed shapes
     torch.backends.cudnn.deterministic = False
     torch.backends.cudnn.benchmark = True
-    # TF32 for fp32-precision matmuls (GATr's fp32-guarded ops). bf16 unaffected.
+    # TF32 tensor cores for fp32-precision matmuls (GATr's fp32-guarded geometric
+    # product / join / norms). bf16 autocast is unaffected; this just speeds the
+    # ops that run in fp32.
     torch.set_float32_matmul_precision("high")
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
 
-    ###### Wandb setup ######
-    if cfg.experiment.wandb:
-        os.environ['WANDB_API_KEY'] = cfg.experiment.wandb_api_key
-        wandb.init(project=cfg.experiment.wandb_project_name, config=dict(cfg))
-
-    ###### Start training ######
-    trainer = Trainer(cfg)
-    trainer.train(cfg)
-
-    if cfg.experiment.wandb:
-        wandb.finish()
-
 
 if __name__ == "__main__":
-    main()
+    # Load config/config.yaml (plus any key=value overrides from the command line).
+    # The compose API keeps the working directory unchanged, so relative paths stay relative to pretrain/.
+    initialize(config_path="config", version_base="1.1")
+    cfg = compose(config_name="config.yaml", overrides=sys.argv[1:])
+
+    set_seed(cfg.experiment.seed)
+
+    trainer = Trainer(cfg, shuffle=True)   # also starts wandb if experiment.wandb is True
+
+    print(OmegaConf.to_yaml(cfg))
+
+    trainer.train(cfg)

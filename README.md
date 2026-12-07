@@ -38,12 +38,20 @@ This repository contains the code to reproduce the results of the SIEVE paper:
 | [`pretrain/`](./pretrain) | SIEVE pretraining on OpenShape: data preparation, single-GPU and multi-GPU training |
 | [`toy_dataset_experiment/`](./toy_dataset_experiment) | Toy dataset generation and the masking experiments with GATr and SE(3)-Transformer backbones |
 | [`downstream/`](./downstream) | `sieve_features.py` (the frozen SIEVE encoder) and, for each downstream task, an integration example and the experiment's config |
+| `requirements.txt`, `setup_venv.sh` | The Python environment for the whole repository |
+
+**Third-party code.** Three folders are external code, not SolverX code, and are not covered by the SolverX license:
+
+- `pretrain/gatr/` and `toy_dataset_experiment/GATr_Backbone/gatr/`: [GATr](https://github.com/Qualcomm-AI-research/geometric-algebra-transformer) v1.4.3 by Qualcomm, under BSD-3-Clause-Clear.
+- `toy_dataset_experiment/SE3_Transformer_Backbone/SE3Transformer/`: NVIDIA's [SE(3)-Transformer](https://github.com/NVIDIA/DeepLearningExamples/tree/master/DGLPyTorch/DrugDiscovery/SE3Transformer), under MIT.
+
+Each of these folders keeps its original `LICENSE` and has a `THIRD_PARTY_NOTICE.md`. `downstream/registration/sieve_dcp.py` also adapts two classes from [learning3d](https://github.com/vinits5/learning3d) (MIT, notice in the file). [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) lists every third-party component and the terms of the datasets.
 
 The downstream experiments run inside the original codebase of each task, which you clone from its upstream repository. [Downstream experiments](#downstream-experiments) shows where SIEVE plugs in.
 
 ## Pretrained weights
 
-The pretrained SIEVE encoder used in the paper, `OpenShape_0611_big.pt`, is available on Hugging Face: **[HF_LINK_TBD]**
+The pretrained SIEVE encoder used in the paper (`pretrained_SIEVE_encoder_weight.pt`) will be released following further internal approval. Until then, you can pretrain your own encoder with [Pretraining SIEVE](#pretraining-sieve). `downstream/sieve_features.py` loads its `encoder_weights_epoch{N}.pt` the same way.
 
 | | |
 |---|---|
@@ -58,7 +66,7 @@ To compute per-point features, put `downstream/sieve_features.py` and `pretrain/
 import torch
 from sieve_features import load_sieve_encoder, compute_sieve_features
 
-encoder = load_sieve_encoder("pretrain_weights/OpenShape_0611_big.pt", device="cuda")  # frozen, eval mode
+encoder = load_sieve_encoder("pretrain_weights/pretrained_SIEVE_encoder_weight.pt", device="cuda")  # frozen, eval mode
 points = torch.rand(8, 2048, 3, device="cuda") * 2 - 1    # [B, N, 3], roughly unit-sphere scale
 features = compute_sieve_features(encoder, points)       # [B, N, 32]
 ```
@@ -68,14 +76,11 @@ features = compute_sieve_features(encoder, points)       # [B, N, 32]
 
 ## Installation
 
-Pretraining and the toy experiment share one environment: Python 3.11, PyTorch, PyTorch Geometric and xformers. The setup scripts use [uv](https://github.com/astral-sh/uv) and create a fresh `.venv` in `pretrain/` (they delete any existing `pretrain/.venv` first).
+One environment, defined at the repository root, serves the whole repository. It uses Python 3.11, PyTorch 2.7.1 with CUDA 12.8, PyTorch Geometric and xformers; the paper's runs used B200 GPUs. `setup_venv.sh` uses [uv](https://github.com/astral-sh/uv) to build `.venv` in the repository root from `requirements.txt`. It deletes any existing `.venv` there first.
 
 ```bash
-cd pretrain
-./setup_venv.sh                   # CUDA 12.4, torch 2.4.1
-# ./setup_venv_B200.sh            # or this one on Blackwell GPUs: CUDA 12.8, torch 2.7.1
+./setup_venv.sh
 source .venv/bin/activate
-uv pip install huggingface_hub h5py trimesh   # OpenShape download and toy dataset generation
 ```
 
 The SE(3)-Transformer backbone of the toy experiment additionally needs [DGL](https://www.dgl.ai/pages/start.html) (pick the build for your CUDA version) and `e3nn`.
@@ -89,18 +94,18 @@ pip install xformers --no-deps    # a build matching your torch version; GATr im
 
 ## Pretraining SIEVE
 
-Run all commands from `pretrain/` with the environment above activated. `config/config.yaml` holds the settings of the released checkpoint.
+Run all commands from `pretrain/` with the environment above activated. The data scripts are in `pretrain/dataset/`, and `config/config.yaml` holds the settings of the paper's checkpoint.
 
-**1. Download OpenShape.** `download_openshape.py` fetches the [OpenShape training data](https://huggingface.co/datasets/OpenShape/openshape-training-data): 3D-FUTURE, ABO, ShapeNet and the 160 Objaverse shards. It extracts them into `~/Dataset`; change `DATASET_ROOT` at the top of the script to download elsewhere. If it is interrupted, run it again: it skips the shards it has already finished.
+**1. Download OpenShape.** `dataset/download_openshape.py` fetches the [OpenShape training data](https://huggingface.co/datasets/OpenShape/openshape-training-data): 3D-FUTURE, ABO, ShapeNet and the 160 Objaverse shards. It extracts them into `~/Dataset`; change `DATASET_ROOT` at the top of the script to download elsewhere. If it is interrupted, run it again: it skips the shards it has already finished. Each source dataset keeps its own terms of use. In particular, register with ShapeNet and accept the 3D-FUTURE license agreement before using the data, since the mirror does not ask you to. See [Datasets](./THIRD_PARTY_NOTICES.md#datasets) in `THIRD_PARTY_NOTICES.md`.
 
 ```bash
-python download_openshape.py
+python dataset/download_openshape.py
 ```
 
 **2. Downsample every cloud to 4096 points.** This is a one-time farthest point sampling pass on the GPU. `--in-root` is the extracted folder that contains `3D-FUTURE/`, `ABO/`, `Objaverse/` and `ShapeNet/`. The script writes float16 `.npy` files and an index `fps_index.json` to `--out-root`. It can be resumed.
 
 ```bash
-python precompute_fps.py \
+python dataset/precompute_fps.py \
     --in-root  ~/Dataset/objaverse-processed/merged_for_training_final \
     --out-root path/to/OpenShape/fps4096
 ```
@@ -108,17 +113,17 @@ python precompute_fps.py \
 **3. Pack the clouds into one array.** Each cloud is centered and scaled to the unit sphere, then written to `packed.npy` (about 21.5 GB). Training loads this file into RAM.
 
 ```bash
-python pack_fps.py path/to/OpenShape/fps4096
+python dataset/pack_fps.py path/to/OpenShape/fps4096
 ```
 
-**4. Train.** Set `dataset.data_dir` in `config/config.yaml` to `path/to/OpenShape/fps4096`, then run:
+**4. Train.** Set `dataset.data_dir` in `config/config.yaml` to `path/to/OpenShape/fps4096`, or pass it on the command line. Any config entry can be overridden this way.
 
 ```bash
-python pretrain_sieve.py
+python train.py dataset.data_dir=path/to/OpenShape/fps4096
 ```
 
 - **Sampling.** Each step samples 2048 of the 4096 points of every cloud.
-- **Checkpoints.** They are written to `outputs/sieve_pretrain/`. `encoder_weights_epoch{N}.pt` holds the encoder alone, and `downstream/sieve_features.py` loads it in place of the released weights.
+- **Checkpoints.** They are written to `outputs/sieve_pretrain/`. `encoder_weights_epoch{N}.pt` holds the encoder alone, and `downstream/sieve_features.py` loads it in place of the paper's weights.
 - **Logging.** To log to Weights & Biases, set `experiment.wandb: True` and your API key in the config.
 
 **Multi-GPU (optional).** `multi_gpu_train.py` trains with DDP using `config/multi_gpu_config.yaml`. It reads the FPS files from step 2 directly, so it skips step 3. Set `dataset.data_dir` to `path/to/OpenShape/fps4096` and launch with torchrun. That config sets its own per-GPU batch size and learning rate.
@@ -138,22 +143,22 @@ cd Simple_Mesh_Generation
 python create_simple_dataset.py path/to/toy_dataset
 ```
 
-**2. Train.** Each folder below is one run:
+**2. Train.** Each backbone has one `train.py`; `--mask` picks the masking strategy. Run it from the backbone's folder, passing the dataset path (any `key=value` argument overrides `config/config.yaml`):
 
-1. Set `dataset.data_dir` in the folder's `config/config.yaml` to `path/to/toy_dataset`.
-2. Run `python train.py` from that folder.
+```bash
+cd GATr_Backbone                  # or SE3_Transformer_Backbone
+python train.py --mask sphere dataset.data_dir=path/to/toy_dataset
+```
 
-Meshes 0–99 of each class are used for training and 100–119 for validation. Checkpoints go to `experiment.ckpt_path`.
+| `--mask` | Masking |
+|---|---|
+| `sphere` (default) | Spherical masking (SIEVE): each point is replaced by its projection onto the unit sphere around the cloud's centroid |
+| `noise` | Noise masking: random points on an ellipsoid aligned with the cloud's principal axes |
+| `constant` | A learned constant mask token shared by all points |
 
-| Backbone | Folder | Masking |
-|---|---|---|
-| GATr | `GATr_Backbone/Sphere_Masking` | Spherical masking (SIEVE) |
-| GATr | `GATr_Backbone/Noise_Masking` | Gaussian-noise masking |
-| GATr | `GATr_Backbone/Constant_Masking` | Learned constant mask token |
-| GATr | `GATr_Backbone/Ablation` | Spherical masking with a constant scalar input instead of Gaussian noise |
-| SE(3)-Transformer | `SE3_Transformer_Backbone/Spherical_Masking` | Spherical masking (SIEVE) |
-| SE(3)-Transformer | `SE3_Transformer_Backbone/Noise_Masking` | Gaussian-noise masking |
-| SE(3)-Transformer | `SE3_Transformer_Backbone/Constant_Masking` | Learned constant mask token |
+The GATr backbone also takes `--scalar-input constant` for the scalar-input ablation: all-ones scalar input instead of Gaussian noise (use it with `--mask sphere`).
+
+Meshes 0–99 of each class are used for training and 100–119 for validation. Checkpoints go to `outputs/<backbone>_<mask>_masking` (`..._constant_input` for the ablation) unless `experiment.ckpt_path` is set.
 
 ## Downstream experiments
 
@@ -169,7 +174,7 @@ In every downstream experiment, the SIEVE encoder is frozen. Its 32 per-point fe
 
 1. Clone the upstream repository and set up its environment, then add the SIEVE packages from [Installation](#installation).
 2. Copy `downstream/sieve_features.py`, the task's example file and the whole `pretrain/gatr/` folder next to the upstream training script.
-3. Download `OpenShape_0611_big.pt` into a `pretrain_weights/` folder there, or point the example at your own `encoder_weights_epoch{N}.pt`.
+3. Put the encoder weights in a `pretrain_weights/` folder there: your own `encoder_weights_epoch{N}.pt` from pretraining, or `pretrained_SIEVE_encoder_weight.pt` once it is released (see [Pretrained weights](#pretrained-weights)).
 4. Apply the changes described at the top of the example file, and set the hyperparameters from the task's `config*.yaml`.
 
 ### Point cloud registration (DCP on ModelNet40)

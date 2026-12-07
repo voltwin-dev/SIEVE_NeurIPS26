@@ -4,14 +4,14 @@ Copy this file and `pretrain/gatr/` into the root of a downstream codebase, then
 
     from sieve_features import load_sieve_encoder, compute_sieve_features, SIEVE_DIM
 
-    encoder = load_sieve_encoder("pretrain_weights/OpenShape_0611_big.pt", device="cuda")
+    encoder = load_sieve_encoder("pretrain_weights/pretrained_SIEVE_encoder_weight.pt", device="cuda")
     feats = compute_sieve_features(encoder, points)          # points [B, N, 3] -> feats [B, N, SIEVE_DIM]
     model_input = torch.cat([points, feats], dim=-1)         # [B, N, 3 + SIEVE_DIM]
 
 The encoder is frozen; only the downstream model is trained.
 
 Input scale: SIEVE was pretrained on clouds centered at the origin and scaled to the unit sphere
-(see `pretrain/pack_fps.py`). Its features are invariant to rotation and translation but not to
+(see `pretrain/dataset/pack_fps.py`). Its features are invariant to rotation and translation but not to
 scale, so feed it clouds at roughly that scale. ModelNet40 (DCP) and PCN clouds already are. For
 RNA, SIEVE sees the positions after each head's own normalization (the `preprocess` entry of
 `downstream/rna_segmentation/config_*.yaml`).
@@ -22,7 +22,7 @@ import torch.nn as nn
 from gatr.interface import embed_point
 from gatr.layers import EquiLinear, GATrBlock, SelfAttentionConfig, MLPConfig
 
-# Architecture of the released checkpoint (OpenShape_0611_big.pt)
+# Architecture of the paper's checkpoint (pretrained_SIEVE_encoder_weight.pt)
 SIEVE_CONFIG = dict(
     in_mv_channel=1,
     in_s_channel=1,

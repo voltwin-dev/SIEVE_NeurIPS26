@@ -14,7 +14,7 @@ dataset:
   prefetch_factor: 6
   batch_size: 200
 
-# Architecture of the released SIEVE checkpoint (OpenShape_0611_big.pt)
+# Architecture of the paper's SIEVE checkpoint (pretrained_SIEVE_encoder_weight.pt)
 arch:
   in_mv_channel: 1
   in_s_channel: 1

@@ -10,7 +10,7 @@ training script of the head you run (`experiments/segmentation/{diffnet,deltacon
 Normalize positions as in the `preprocess` entry of config_<head>.yaml, then build each model with
 the input width below and feed it the matching input:
 
-    sieve = load_sieve_encoder("pretrain_weights/OpenShape_0611_big.pt", device)
+    sieve = load_sieve_encoder("pretrain_weights/pretrained_SIEVE_encoder_weight.pt", device)
 
     # DiffusionNet: one mesh at a time, all vertices
     model = DiffusionNet(C_in=DIFFUSIONNET_IN, C_out=260, C_width=128, N_block=4, ...)

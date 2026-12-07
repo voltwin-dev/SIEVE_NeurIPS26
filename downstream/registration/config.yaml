@@ -1,6 +1,6 @@
 # SIEVE + DCP registration on ModelNet40 (learning3d DCP training script arguments)
 sieve:
-  weights: pretrain_weights/OpenShape_0611_big.pt
+  weights: pretrain_weights/pretrained_SIEVE_encoder_weight.pt
   feature_dim: 32            # concatenated to xyz at the DGCNN input -> conv1 takes (3 + 32) * 2 channels
   frozen: true
 

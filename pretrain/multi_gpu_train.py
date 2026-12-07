@@ -19,7 +19,7 @@ from torch_geometric.data import Data
 from torch_geometric.loader import DataLoader as GraphLoader
 
 from modules import *
-from utils import *
+from modules.utils import *
 
 
 # ---------------------------------------------------------------------------
