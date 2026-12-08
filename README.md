@@ -241,7 +241,5 @@ See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for the full list of thir
   author    = {Lee, Jongann and Park, Sun Woo and Choi, Yun Young},
   booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
   year      = {2026},
-  eprint    = {2610.21087},
-  archivePrefix = {arXiv}
 }
 ```
